@@ -7,10 +7,16 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import ru.fefu.task2.ui.SplitViewModel
+import ru.fefu.task2.ui.screens.*
 import ru.fefu.task2.ui.theme.Task2Theme
 
 class MainActivity : ComponentActivity() {
@@ -19,29 +25,57 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             Task2Theme {
+                val navController = rememberNavController()
+                val viewModel: SplitViewModel = viewModel()
+                
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
+                    NavHost(
+                        navController = navController,
+                        startDestination = "home",
                         modifier = Modifier.padding(innerPadding)
-                    )
+                    ) {
+                        composable("home") {
+                            HomeScreen(
+                                onStartClick = { navController.navigate("input") },
+                                onHistoryClick = { navController.navigate("history") }
+                            )
+                        }
+                        composable("input") {
+                            InputScreen(
+                                onCalculate = { total, people ->
+                                    val id = viewModel.calculate(total, people)
+                                    navController.navigate("result/$id")
+                                }
+                            )
+                        }
+                        composable(
+                            route = "result/{calcId}",
+                            arguments = listOf(navArgument("calcId") { defaultValue = "" })
+                        ) { backStackEntry ->
+                            val calcId = backStackEntry.arguments?.getString("calcId") ?: ""
+                            val calculation = viewModel.getCalculationById(calcId)
+                            ResultScreen(
+                                calculation = calculation,
+                                onBackToEdit = { navController.popBackStack() },
+                                onNewCalculation = {
+                                    viewModel.reset()
+                                    navController.navigate("home") {
+                                        popUpTo("home") { inclusive = true }
+                                    }
+                                }
+                            )
+                        }
+                        composable("history") {
+                            val history by viewModel.history.collectAsState()
+                            HistoryScreen(
+                                history = history,
+                                onCalculationClick = { id -> navController.navigate("result/$id") },
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    Task2Theme {
-        Greeting("Android")
     }
 }
